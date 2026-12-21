@@ -91,7 +91,8 @@ struct SettingsView: View {
                     ProfilePromoSectionView(
                         isPro: subscriptionManager.isPro,
                         client: AppPromoManager.client,
-                        title: String(localized: "More Apps")
+                        title: String(localized: "Built by an Indie Dev"),
+                        subtitle: String(localized: "Thanks for using this app! Here are a few other handy tools I made.")
                     )
                 }
 
@@ -118,7 +119,8 @@ Form {
             ProfilePromoSectionView(
                 isPro: subscriptionManager.isPro,
                 client: AppPromoManager.client,
-                title: String(localized: "More Apps")
+                title: String(localized: "Built by an Indie Dev"),
+                subtitle: String(localized: "Thanks for using this app! Here are a few other handy tools I made.")
             )
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
@@ -128,9 +130,9 @@ Form {
 ```
 
 ### 다국어 타이틀 권장 문구 (`Localizable.xcstrings` / `.strings`)
-* **en:** `More Apps`
-* **ko:** `추천 앱`
-* **es-MX:** `Más apps`
+* **en:** `Built by an Indie Dev` / `Thanks for using this app! Here are a few other handy tools I made.`
+* **ko:** `인디 개발자가 만든 다른 앱` / `앱을 사용해 주셔서 감사해요! 직접 만든 유용한 다른 앱들도 구경해 보세요.`
+* **es-MX:** `Creado por un dev indie` / `¡Gracias por usar esta app! Aquí tienes otras herramientas útiles que creé.`
 
 ---
 
@@ -165,7 +167,13 @@ struct AddEntryView: View {
             trigger: promoTrigger,
             isPro: subscriptionManager.isPro,
             client: AppPromoManager.client,
-            frequencyGuard: AppPromoManager.frequencyGuard
+            frequencyGuard: AppPromoManager.frequencyGuard,
+            style: .sheet(
+                title: String(localized: "Entry saved!"),
+                subtitle: String(localized: "Enjoying the app? Here's another small tool I built."),
+                ctaTitle: String(localized: "Check it out"),
+                dismissTitle: String(localized: "Maybe later")
+            )
         )
     }
 

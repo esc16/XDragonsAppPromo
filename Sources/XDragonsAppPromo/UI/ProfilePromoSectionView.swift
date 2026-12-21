@@ -6,6 +6,7 @@ public struct ProfilePromoSectionView: View {
     private let isPro: Bool
     private let client: PromoCatalogClient
     private let title: String
+    private let subtitle: String?
     private let locale: Locale
 
     @State private var apps: [PromoApp] = []
@@ -14,23 +15,34 @@ public struct ProfilePromoSectionView: View {
     public init(
         isPro: Bool,
         client: PromoCatalogClient,
-        title: String = "More Apps",
+        title: String = "Built by an Indie Dev",
+        subtitle: String? = nil,
         locale: Locale = .current
     ) {
         self.isPro = isPro
         self.client = client
         self.title = title
+        self.subtitle = subtitle
         self.locale = locale
     }
 
     public var body: some View {
         Group {
             if !isPro && !apps.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(title)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+
+                        if let subtitle, !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.horizontal, 4)
 
                     ForEach(apps) { app in
                         promoCard(for: app)

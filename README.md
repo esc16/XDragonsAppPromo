@@ -37,7 +37,7 @@ In Xcode: **File → Add Package Dependencies...**
 https://github.com/esc16/XDragonsAppPromo.git
 ```
 
-Select **Up to Next Major Version** from `0.1.0`, then:
+Select **Up to Next Major Version** from `0.2.0`, then:
 
 ```swift
 import XDragonsAppPromo
@@ -48,7 +48,7 @@ import XDragonsAppPromo
 In `ios/Podfile`:
 
 ```ruby
-pod 'XDragonsAppPromo', :git => 'https://github.com/esc16/XDragonsAppPromo.git', :tag => '0.1.0'
+pod 'XDragonsAppPromo', :git => 'https://github.com/esc16/XDragonsAppPromo.git', :tag => '0.2.0'
 ```
 
 ---
@@ -99,7 +99,8 @@ struct SettingsView: View {
                 ProfilePromoSectionView(
                     isPro: isPro,
                     client: AppPromoConfig.client,
-                    title: NSLocalizedString("More Apps", comment: "")
+                    title: NSLocalizedString("Built by an Indie Dev", comment: ""),
+                    subtitle: NSLocalizedString("Thanks for using this app! Here are a few other handy tools I made.", comment: "")
                 )
             }
             .padding()
@@ -131,7 +132,13 @@ struct MainActionView: View {
             trigger: promoTrigger,
             isPro: isPro,
             client: AppPromoConfig.client,
-            frequencyGuard: AppPromoConfig.frequencyGuard
+            frequencyGuard: AppPromoConfig.frequencyGuard,
+            style: .sheet(
+                title: NSLocalizedString("Entry saved!", comment: ""),
+                subtitle: NSLocalizedString("Enjoying the app? Here's another small tool I built.", comment: ""),
+                ctaTitle: NSLocalizedString("Check it out", comment: ""),
+                dismissTitle: NSLocalizedString("Maybe later", comment: "")
+            )
         )
     }
 

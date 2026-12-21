@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'XDragonsAppPromo'
-  s.version          = '0.1.0'
+  s.version          = '0.2.0'
   s.summary          = 'Cross-app promotion module for FiveDragon iOS and Flutter apps.'
   s.description      = <<-DESC
     Shared Swift Package and CocoaPods library for fetching active cross-app
