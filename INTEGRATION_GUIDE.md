@@ -179,19 +179,35 @@ struct AddEntryView: View {
 
 ---
 
-## 4. 앱별 연동 검증 체크리스트
+## 4. 스토어 메타데이터 & `fastlane/metadata/` 정리 (심사 리젝 방지)
+
+크로스 앱 프로모션(`ProfilePromoSectionView`, `SKOverlay`)은 무료 사용자에게 자사 다른 앱을 노출하므로, 스토어 설명에 **"광고 없음"** 계열 문구가 남아 있으면 App Store / Google Play 심사에서 허위·과장 문구로 리젝될 수 있습니다.
+
+* **제거 대상 문구 예시:**
+  * 영어: `No Ads`, `Zero Ads`, `Ad-Free`, `100% Ad Free`, `Without Ads`
+  * 한국어: `광고 없음`, `광고 제로`, `무광고`
+  * 스페인어 등 다국어: `Sin anuncios`, `Cero anuncios`, `Sin publicidad` 등
+* **확인 및 수정 위치:**
+  * `fastlane/metadata/` 하위 모든 로케일의 **`promotional_text.txt`**, **`description.txt`**, `subtitle.txt` (Android: `short_description.txt`, `full_description.txt`)
+  * 앱 내 온보딩·페이월(`Paywall`) 문구 중 무료 버전에도 광고가 전혀 없다고 표현한 문구
+* **적용 방법:** 해당 문구를 자연스럽게 제거·수정한 뒤 **반드시 `fastlane/metadata/` 파일에 직접 반영**해 배포 파이프라인과 동기화하세요.
+
+---
+
+## 5. 앱별 연동 검증 체크리스트
 
 - [ ] **무료 유저 확인:** `isPro == false`일 때 Settings 최하단에 자기 자신을 제외한 Live 앱 카드들이 아이콘과 함께 표시되는가?
 - [ ] **유료 유저 숨김:** `isPro == true`로 전환 시 Settings 섹션과 작업 완료 `SKOverlay`가 즉시 사라지는가?
 - [ ] **자기 자신 제외:** 현재 앱(`Bundle.main.bundleIdentifier`)이 목록에 중복 노출되지 않는가?
 - [ ] **다국어 확인:** 기기 언어를 `en` / `ko` / `es-MX`로 바꿨을 때 앱 태그라인이 해당 언어로 표시되는가?
+- [ ] **스토어 메타데이터 정리:** `fastlane/metadata/`의 `promotional_text.txt`, `description.txt` 등에서 `no ads`, `zero ads`, `ad-free`, `광고 없음` 등의 문구를 제거하고 반영했는가?
 - [ ] **실기기 StoreKit 확인:**
   * 시뮬레이터: 카드 탭 시 App Store URL 폴백으로 동작 (`SKOverlay`는 시뮬레이터 미지원)
   * 실기기(TestFlight / App Store): 카드 탭 시 `SKStoreProductViewController` 시트, 작업 완료 후 하단 `SKOverlay` 배너 노출
 
 ---
 
-## 5. 다른 앱에서 바로 쓰는 AI 에이전트 요청 프롬프트
+## 6. 다른 앱에서 바로 쓰는 AI 에이전트 요청 프롬프트
 
 다른 SwiftUI 앱 프로젝트를 열고 아래 문장을 그대로 전달하면 됩니다:
 
@@ -199,3 +215,4 @@ struct AddEntryView: View {
 > 1. `Secrets.xcconfig`와 `Info.plist`에 `PROMO_SUPABASE_URL`, `PROMO_SUPABASE_ANON_KEY` 키를 연결하고 `AppPromoManager`를 만들어줘(실제 키는 하드코딩하지 마).
 > 2. Settings/Profile 화면 최하단에 `ProfilePromoSectionView`를 추가하고, 유료(`isPro`) 유저에게는 숨겨줘.
 > 3. 핵심 기록 저장이 완료되는 메인 화면에 `.postActionAppPromo(...)`를 연결해줘.
+> 4. `fastlane/metadata/`의 모든 로케일 파일(`promotional_text.txt`, `description.txt` 등)에서 `no ads`, `zero ads`, `ad-free`, `광고 없음` 같은 문구가 있으면 제거하고 반영해줘.
