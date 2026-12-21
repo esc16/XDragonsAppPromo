@@ -1,0 +1,201 @@
+# XDragonsAppPromo — SwiftUI 앱 연동 상세 가이드
+
+> 패키지만 추가해 둔 앱(예: TipLog 등)에 **앱 카탈로그 Fetch + 노출 UI + Post-Action `SKOverlay`**를 붙이는 실전 가이드입니다.
+> Public 레포 보안 원칙에 따라 **실제 Supabase URL·키·프로젝트 ID는 절대 코드에 직접 적지 않고**, git-ignored `.xcconfig` / `Info.plist`로 주입합니다.
+
+---
+
+## 0. 사전 준비: Supabase 카탈로그 접속 정보 주입 (앱 정보 가져오기)
+
+`PromoCatalogClient`는 내부적으로 Supabase REST API(`GET /rest/v1/app_promo?is_active=eq.true&order=priority.asc`)를 호출해 **Live 상태인 앱 목록만** 가져옵니다.
+
+1. **Git에 올라가지 않는 `Secrets.xcconfig`**에 아래 두 값을 추가합니다. (`xcconfig`에서는 `//`가 주석으로 처리되므로 `https:/$()/` 형태를 권장합니다.)
+
+```text
+PROMO_SUPABASE_URL = https:/$()/YOUR_PROJECT_REF.supabase.co
+PROMO_SUPABASE_ANON_KEY = YOUR_SUPABASE_ANON_KEY
+```
+
+2. 타깃 `Info.plist`에 매핑합니다.
+
+```xml
+<key>PROMO_SUPABASE_URL</key>
+<string>$(PROMO_SUPABASE_URL)</string>
+<key>PROMO_SUPABASE_ANON_KEY</key>
+<string>$(PROMO_SUPABASE_ANON_KEY)</string>
+```
+
+> **보안 주의:** 클라이언트에는 반드시 읽기 전용 **`anon` 키**만 사용하세요. `service_role` 키는 절대 앱 바이너리나 저장소에 포함하지 마세요.
+
+---
+
+## 1. 공용 `AppPromoManager` 생성
+
+앱 전역에서 카탈로그 클라이언트(`PromoCatalogClient`)와 쿨다운 가드(`PromoFrequencyGuard`)를 공유할 파일(`AppPromoManager.swift`)을 하나 만듭니다.
+
+```swift
+import Foundation
+import XDragonsAppPromo
+
+enum AppPromoManager {
+    static let client: PromoCatalogClient = {
+        guard
+            let urlString = Bundle.main.object(forInfoDictionaryKey: "PROMO_SUPABASE_URL") as? String,
+            let url = URL(string: urlString),
+            let anonKey = Bundle.main.object(forInfoDictionaryKey: "PROMO_SUPABASE_ANON_KEY") as? String,
+            !anonKey.isEmpty
+        else {
+            fatalError("Missing PROMO_SUPABASE_URL or PROMO_SUPABASE_ANON_KEY in Info.plist")
+        }
+
+        return PromoCatalogClient(
+            supabaseURL: url,
+            anonKey: anonKey
+        )
+    }()
+
+    /// 글로벌 48시간 / 동일 앱 7일 / 세션당 1회 제한 기본 적용
+    static let frequencyGuard = PromoFrequencyGuard()
+}
+```
+
+### `PromoCatalogClient`가 자동으로 처리해 주는 것들
+* `Bundle.main.bundleIdentifier`와 동일한 **자기 자신(`bundle_id`) 자동 제외**
+* `isPro == true`일 때 **즉시 빈 배열 반환** (네트워크 호출 안 함)
+* 기기 로케일(`en`, `ko`, `es-MX` 등) 우선 정렬 및 `translations` 폴백 (`exact -> language -> en -> first`)
+* 오프라인/네트워크 오류 시 `UserDefaults` 캐시 자동 폴백
+
+---
+
+## 2. 노출 위치 ①: Settings / Profile 화면 최하단 (상시 카드 섹션)
+
+`ProfilePromoSectionView`는 유료(`isPro == true`)이거나 노출할 앱이 없으면 자동으로 아무것도 그리지 않습니다.
+**권장 위치:** 설정 화면 맨 아래 **앱 버전 텍스트 바로 위**
+
+### A. `ScrollView` / `VStack` 기반 설정 화면
+
+```swift
+import SwiftUI
+import XDragonsAppPromo
+
+struct SettingsView: View {
+    // StoreKit 2 또는 RevenueCat에서 관리하는 로컬 Pro 상태 연결
+    @EnvironmentObject private var subscriptionManager: SubscriptionManager
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                // ... 기존 설정 항목들 ...
+
+                if !subscriptionManager.isPro {
+                    ProfilePromoSectionView(
+                        isPro: subscriptionManager.isPro,
+                        client: AppPromoManager.client,
+                        title: String(localized: "More Apps")
+                    )
+                }
+
+                Text("v1.0.0")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding()
+        }
+    }
+}
+```
+
+### B. `Form` / `List` 기반 설정 화면 (빈 `Section` 공간 방지)
+
+`List`/`Form`에서는 `Section` 내부에 `if !isPro`를 두면 빈 섹션 헤더가 남을 수 있으므로 **`Section` 바깥에서 `if !isPro`로 감싸는 것**이 깔끔합니다.
+
+```swift
+Form {
+    // ... 기존 Section들 ...
+
+    if !subscriptionManager.isPro {
+        Section {
+            ProfilePromoSectionView(
+                isPro: subscriptionManager.isPro,
+                client: AppPromoManager.client,
+                title: String(localized: "More Apps")
+            )
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+    }
+}
+```
+
+### 다국어 타이틀 권장 문구 (`Localizable.xcstrings` / `.strings`)
+* **en:** `More Apps`
+* **ko:** `추천 앱`
+* **es-MX:** `Más apps`
+
+---
+
+## 3. 노출 위치 ②: 핵심 작업 완료 후 (`SKOverlay` 배너)
+
+무료 사용자가 앱의 핵심 작업을 완료한 직후 하단에 `SKOverlay` 추천 배너를 띄웁니다.
+
+* **트리거 추천 시점 예시:**
+  * **TipLog / 기록형 앱:** 새 팁·근무·증상·지출 기록 저장 완료 직후
+  * **계산기 앱:** 계산 결과 저장 또는 공유 완료 직후
+* **쿨다운:** 한 번 노출되면 같은 세션 재노출 차단 + **48시간 글로벌 쿨다운** + **동일 앱 7일 쿨다운**이 자동 적용됩니다.
+
+```swift
+import SwiftUI
+import XDragonsAppPromo
+
+struct AddEntryView: View {
+    @EnvironmentObject private var subscriptionManager: SubscriptionManager
+    @State private var promoTrigger = 0
+
+    var body: some View {
+        VStack {
+            // ... 입력 폼 ...
+
+            Button("Save") {
+                saveEntry()
+                // 저장 성공 직후 트리거 증가 (isPro면 내부에서 자동 무시됨)
+                promoTrigger += 1
+            }
+        }
+        .postActionAppPromo(
+            trigger: promoTrigger,
+            isPro: subscriptionManager.isPro,
+            client: AppPromoManager.client,
+            frequencyGuard: AppPromoManager.frequencyGuard
+        )
+    }
+
+    private func saveEntry() {
+        // 저장 로직
+    }
+}
+```
+
+> **주의:** 화면을 저장 직후 바로 `dismiss()` 해버리는 Sheet/Modal이라면, **부모 화면(메인 TabView 또는 목록 화면)**에 `.postActionAppPromo(...)`를 달아두고 저장 완료 콜백이나 `Notification`/상태값으로 `promoTrigger += 1`을 올려야 `SKOverlay`가 화면 닫힘과 함께 사라지지 않고 안정적으로 표시됩니다.
+
+---
+
+## 4. 앱별 연동 검증 체크리스트
+
+- [ ] **무료 유저 확인:** `isPro == false`일 때 Settings 최하단에 자기 자신을 제외한 Live 앱 카드들이 아이콘과 함께 표시되는가?
+- [ ] **유료 유저 숨김:** `isPro == true`로 전환 시 Settings 섹션과 작업 완료 `SKOverlay`가 즉시 사라지는가?
+- [ ] **자기 자신 제외:** 현재 앱(`Bundle.main.bundleIdentifier`)이 목록에 중복 노출되지 않는가?
+- [ ] **다국어 확인:** 기기 언어를 `en` / `ko` / `es-MX`로 바꿨을 때 앱 태그라인이 해당 언어로 표시되는가?
+- [ ] **실기기 StoreKit 확인:**
+  * 시뮬레이터: 카드 탭 시 App Store URL 폴백으로 동작 (`SKOverlay`는 시뮬레이터 미지원)
+  * 실기기(TestFlight / App Store): 카드 탭 시 `SKStoreProductViewController` 시트, 작업 완료 후 하단 `SKOverlay` 배너 노출
+
+---
+
+## 5. 다른 앱에서 바로 쓰는 AI 에이전트 요청 프롬프트
+
+다른 SwiftUI 앱 프로젝트를 열고 아래 문장을 그대로 전달하면 됩니다:
+
+> `XDragonsAppPromo`의 `INTEGRATION_GUIDE.md`를 참고해서 이 앱에 cross-app promo를 연동해줘.
+> 1. `Secrets.xcconfig`와 `Info.plist`에 `PROMO_SUPABASE_URL`, `PROMO_SUPABASE_ANON_KEY` 키를 연결하고 `AppPromoManager`를 만들어줘(실제 키는 하드코딩하지 마).
+> 2. Settings/Profile 화면 최하단에 `ProfilePromoSectionView`를 추가하고, 유료(`isPro`) 유저에게는 숨겨줘.
+> 3. 핵심 기록 저장이 완료되는 메인 화면에 `.postActionAppPromo(...)`를 연결해줘.

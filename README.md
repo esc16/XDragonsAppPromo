@@ -2,6 +2,8 @@
 
 Zero-dependency Swift module for cross-app promotion across Swift/SwiftUI apps and Flutter (via CocoaPods + `MethodChannel`).
 
+> **SwiftUI 앱(TipLog 등) 상세 연동 가이드:** [INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md) (카탈로그 Fetch 설정, Settings/Profile 노출 위치, 작업 완료 후 `SKOverlay` 트리거 및 검증 체크리스트)
+
 ## Features
 
 - **Zero external dependencies**: Pure `URLSession` client for Supabase REST (`public.app_promo`) with `UserDefaults` offline cache fallback.
