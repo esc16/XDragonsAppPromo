@@ -110,31 +110,76 @@ struct SettingsView: View {
 }
 ```
 
-### B. `Form` / `List` 기반 설정 화면 (빈 `Section` 공간 방지)
+### B. `Form` / `List` 기반 설정 화면 (`List` 지연 렌더링 주의 — 권장 패턴)
 
-`List`/`Form`에서는 `Section` 내부에 `if !isPro`를 두면 빈 섹션 헤더가 남을 수 있으므로 **`Section` 바깥에서 `if !isPro`로 감싸는 것**이 깔끔합니다.
+> **주의:** `ProfilePromoSectionView`는 초기 상태(`apps.isEmpty`)에서 빈 `Group`을 반환합니다. `List` / `Form`의 `Section` 안에 바로 넣으면 SwiftUI의 지연 레이아웃 특성상 행(row)이 생성되지 않아 내부 `.task(id: isPro)`가 **실행되지 않고 앱 목록이 비어 보이는 현상**이 발생할 수 있습니다.
+> 따라서 `List` / `Form` 기반 설정 화면에서는 아래처럼 **`List`/`Form` 자체에 `.task(id: isPro)`를 붙여** `promoApps`를 직접 로드한 뒤, 네이티브 `Section`으로 렌더링하는 것을 권장합니다.
 
 ```swift
-Form {
-    // ... 기존 Section들 ...
+@State private var promoApps: [PromoApp] = []
 
-    if !subscriptionManager.isPro {
+var body: some View {
+    List {
+        // ... 기존 Section들 ...
+
+        if !subscriptionManager.isPro && !promoApps.isEmpty {
+            Section {
+                ForEach(promoApps) { app in
+                    let localized = app.localizedContent(for: .current)
+                    Button {
+                        openPromoApp(app)
+                    } label: {
+                        HStack(spacing: 12) {
+                            // 44x44 AsyncImage(url: URL(string: app.iconUrl ?? ""))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(localized?.name ?? app.appId)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                if let tagline = localized?.tagline, !tagline.isEmpty {
+                                    Text(tagline)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("Built by an Indie Dev")
+            } footer: {
+                Text("Thanks for using this app! Here are a few other handy tools I made.")
+            }
+        }
+
         Section {
-            ProfilePromoSectionView(
-                isPro: subscriptionManager.isPro,
-                client: AppPromoManager.client,
-                title: String(localized: "Built by an Indie Dev"),
-                subtitle: String(localized: "Thanks for using this app! Here are a few other handy tools I made.")
-            )
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            Button("Log Out", role: .destructive) {
+                // 로그아웃 처리
+            }
         }
     }
-
-    Section {
-        Button("Log Out", role: .destructive) {
-            // 로그아웃 처리
+    .task(id: subscriptionManager.isPro) {
+        guard !subscriptionManager.isPro else {
+            promoApps = []
+            return
         }
+        promoApps = await AppPromoManager.client.eligibleApps(
+            isPro: subscriptionManager.isPro,
+            locale: .current
+        )
+    }
+}
+
+private func openPromoApp(_ app: PromoApp) {
+    let fallbackURL = URL(string: app.appStoreUrl)
+    // rootVC를 찾아 SKStoreProductViewController(또는 URL 폴백) 표시
+    // AppStorePromoPresenter.shared.presentStoreSheet(appStoreId: app.appleStoreId, fallbackURL: fallbackURL, from: rootVC)
+    if let fallbackURL {
+        AppStorePromoPresenter.shared.openAppStoreURL(fallbackURL)
     }
 }
 ```
@@ -193,7 +238,7 @@ struct AddEntryView: View {
 }
 ```
 
-> **주의:** 화면을 저장 직후 바로 `dismiss()` 해버리는 Sheet/Modal이라면, **부모 화면(메인 TabView 또는 목록 화면)**에 `.postActionAppPromo(...)`를 달아두고 저장 완료 콜백이나 `Notification`/상태값으로 `promoTrigger += 1`을 올려야 `SKOverlay`가 화면 닫힘과 함께 사라지지 않고 안정적으로 표시됩니다.
+> **주의:** 화면을 저장 직후 바로 `dismiss()` 해버리는 Sheet/Modal이라면, **부모 화면(메인 TabView 또는 목록 화면)**에 `.postActionAppPromo(...)`를 달아두고 `onSaved` 콜백에서는 플래그만 켠 뒤 `.sheet(isPresented:onDismiss:)` 내부에서 `promoTrigger += 1`을 올려야 시트 닫힘 애니메이션과 충돌 없이 프로모션 시트/`SKOverlay`가 안정적으로 표시됩니다.
 
 ---
 
@@ -231,6 +276,6 @@ struct AddEntryView: View {
 
 > `XDragonsAppPromo`의 `INTEGRATION_GUIDE.md`를 참고해서 이 앱에 cross-app promo를 연동해줘.
 > 1. `Secrets.xcconfig`와 `Info.plist`에 `PROMO_SUPABASE_URL`, `PROMO_SUPABASE_ANON_KEY` 키를 연결하고 `AppPromoManager`를 만들어줘(실제 키는 하드코딩하지 마).
-> 2. Settings/Profile 화면의 `Log Out` 버튼 바로 위(`Log Out` 버튼이 없으면 최하단 앱 버전 위)에 `ProfilePromoSectionView`(타이틀 + 친근한 인디 개발자 서브타이틀)를 추가하고, 유료(`isPro`) 유저에게는 숨겨줘.
+> 2. Settings/Profile 화면의 `Log Out` 버튼 바로 위(`Log Out` 버튼이 없으면 최하단 앱 버전 위)에 프로모션 앱 목록(타이틀 + 친근한 인디 개발자 서브타이틀)을 추가하고, 유료(`isPro`) 유저에게는 숨겨줘. (`ScrollView`에서는 `ProfilePromoSectionView`를 사용하고, `List`/`Form` 기반 화면에서는 지연 렌더링으로 `.task`가 안 탈 수 있으니 `List`/`Form` 자체에 `.task(id: isPro)`를 붙여 `eligibleApps`를 로드한 뒤 네이티브 `Section`으로 렌더링해 줘.)
 > 3. 핵심 기록 저장이 완료되는 메인 화면에 `.postActionAppPromo(...)`를 연결해줘.
 > 4. `fastlane/metadata/`의 모든 로케일 파일(`promotional_text.txt`, `description.txt` 등)에서 `no ads`, `zero ads`, `ad-free`, `광고 없음` 같은 문구가 있으면 제거하고 반영해줘.
