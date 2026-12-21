@@ -67,10 +67,10 @@ enum AppPromoManager {
 
 ---
 
-## 2. 노출 위치 ①: Settings / Profile 화면 최하단 (상시 카드 섹션)
+## 2. 노출 위치 ①: Settings / Profile 화면 (`Log Out` 버튼 바로 위)
 
 `ProfilePromoSectionView`는 유료(`isPro == true`)이거나 노출할 앱이 없으면 자동으로 아무것도 그리지 않습니다.
-**권장 위치:** 설정 화면 맨 아래 **앱 버전 텍스트 바로 위**
+**권장 위치:** Profile / Settings 화면의 **`Log Out` 버튼 바로 위** (`Log Out` 버튼이 없는 앱은 최하단 앱 버전 텍스트 바로 위)
 
 ### A. `ScrollView` / `VStack` 기반 설정 화면
 
@@ -94,6 +94,10 @@ struct SettingsView: View {
                         title: String(localized: "Built by an Indie Dev"),
                         subtitle: String(localized: "Thanks for using this app! Here are a few other handy tools I made.")
                     )
+                }
+
+                Button("Log Out", role: .destructive) {
+                    // 로그아웃 처리
                 }
 
                 Text("v1.0.0")
@@ -124,6 +128,12 @@ Form {
             )
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
+        }
+    }
+
+    Section {
+        Button("Log Out", role: .destructive) {
+            // 로그아웃 처리
         }
     }
 }
@@ -204,7 +214,7 @@ struct AddEntryView: View {
 
 ## 5. 앱별 연동 검증 체크리스트
 
-- [ ] **무료 유저 확인:** `isPro == false`일 때 Settings 최하단에 자기 자신을 제외한 Live 앱 카드들이 아이콘과 함께 표시되는가?
+- [ ] **무료 유저 확인:** `isPro == false`일 때 Profile/Settings의 `Log Out` 버튼 위(또는 최하단)에 자기 자신을 제외한 Live 앱 카드들이 아이콘과 함께 표시되는가?
 - [ ] **유료 유저 숨김:** `isPro == true`로 전환 시 Settings 섹션과 작업 완료 `SKOverlay`가 즉시 사라지는가?
 - [ ] **자기 자신 제외:** 현재 앱(`Bundle.main.bundleIdentifier`)이 목록에 중복 노출되지 않는가?
 - [ ] **다국어 확인:** 기기 언어를 `en` / `ko` / `es-MX`로 바꿨을 때 앱 태그라인이 해당 언어로 표시되는가?
@@ -221,6 +231,6 @@ struct AddEntryView: View {
 
 > `XDragonsAppPromo`의 `INTEGRATION_GUIDE.md`를 참고해서 이 앱에 cross-app promo를 연동해줘.
 > 1. `Secrets.xcconfig`와 `Info.plist`에 `PROMO_SUPABASE_URL`, `PROMO_SUPABASE_ANON_KEY` 키를 연결하고 `AppPromoManager`를 만들어줘(실제 키는 하드코딩하지 마).
-> 2. Settings/Profile 화면 최하단에 `ProfilePromoSectionView`를 추가하고, 유료(`isPro`) 유저에게는 숨겨줘.
+> 2. Settings/Profile 화면의 `Log Out` 버튼 바로 위(`Log Out` 버튼이 없으면 최하단 앱 버전 위)에 `ProfilePromoSectionView`(타이틀 + 친근한 인디 개발자 서브타이틀)를 추가하고, 유료(`isPro`) 유저에게는 숨겨줘.
 > 3. 핵심 기록 저장이 완료되는 메인 화면에 `.postActionAppPromo(...)`를 연결해줘.
 > 4. `fastlane/metadata/`의 모든 로케일 파일(`promotional_text.txt`, `description.txt` 등)에서 `no ads`, `zero ads`, `ad-free`, `광고 없음` 같은 문구가 있으면 제거하고 반영해줘.

@@ -37,7 +37,7 @@ In Xcode: **File → Add Package Dependencies...**
 https://github.com/esc16/XDragonsAppPromo.git
 ```
 
-Select **Up to Next Major Version** from `0.2.0`, then:
+Select **Up to Next Major Version** from `0.2.1`, then:
 
 ```swift
 import XDragonsAppPromo
@@ -48,7 +48,7 @@ import XDragonsAppPromo
 In `ios/Podfile`:
 
 ```ruby
-pod 'XDragonsAppPromo', :git => 'https://github.com/esc16/XDragonsAppPromo.git', :tag => '0.2.0'
+pod 'XDragonsAppPromo', :git => 'https://github.com/esc16/XDragonsAppPromo.git', :tag => '0.2.1'
 ```
 
 ---
