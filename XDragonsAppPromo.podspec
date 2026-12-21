@@ -7,10 +7,10 @@ Pod::Spec.new do |s|
     promotions from Supabase, enforcing frequency/cooldown guards, and
     presenting SKOverlay / SKStoreProductViewController.
   DESC
-  s.homepage         = 'https://github.com/fivedragon/XDragonsAppPromo'
+  s.homepage         = 'https://github.com/esc16/XDragonsAppPromo'
   s.license          = { :type => 'MIT', :file => 'LICENSE' }
   s.author           = { 'FiveDragon' => 'dev@fivedragon.app' }
-  s.source           = { :git => 'https://github.com/fivedragon/XDragonsAppPromo.git', :tag => s.version.to_s }
+  s.source           = { :git => 'https://github.com/esc16/XDragonsAppPromo.git', :tag => s.version.to_s }
 
   s.ios.deployment_target = '15.0'
   s.swift_version         = '5.9'
